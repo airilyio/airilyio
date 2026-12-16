@@ -1,12 +1,5 @@
-name: Developer kit
-on:
-  push:
-  pull_request:
-  workflow_call:
-    inputs:
-      tag:
-        required: true
-        type: string
+name: CLI and developer API
+on: [push, pull_request]
 
 permissions:
   contents: read
@@ -18,52 +11,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
-          go-version: '1.26.5'
+          go-version: '1.26.12'
           cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24.16.0
-          package-manager-cache: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version: '0.12.5'
           python-version: '3.11'
           enable-cache: false
-      - name: Verify release identity
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          TAG: ${{ inputs.tag }}
+      - name: Verify API contract and published Go client
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$TAG" = "v$(node -p "require('./js/package.json').version")"
-          test "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
-      - name: Verify public contract and clients
-        run: |
+          go mod download
+          go mod verify
+          go mod tidy -diff
           uv run --with openapi-spec-validator==0.9.0 python scripts/check.py
-          test -z "$(gofmt -l .)"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$(go run ./cmd/airilyio --version)"
+          fi
+      - name: Check the CLI
+        run: |
+          test -z "$(gofmt -l cmd)"
           go vet ./...
           go test -race ./...
-          npm test --prefix js
-          npm exec --yes --ignore-scripts --package typescript@5.9.3 -- tsc --strict --target ES2022 --module NodeNext --noEmit js/test/types.ts
-          uv run --isolated --no-project --with ./python python -m unittest discover -s python/tests
-      - name: Verify installable packages
+          go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+      - name: Verify archived CLI and skill
         run: |
           uv run python scripts/package.py
-          (cd dist/v* && sha256sum -c SHA256SUMS)
-          uv run --isolated --no-project --with dist/v*/*.whl python -m unittest discover -s python/tests
-          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund dist/v*/*.tgz
-          cd "$RUNNER_TEMP/consumer"
-          node --input-type=module -e 'import {Client} from "@airilyio/sdk"; new Client({origin:"https://example.org", accessToken:"offline"})'
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: verified-packages
-          path: |
-            dist/v*/*.whl
-            dist/v*/airilyio-[0-9]*.tar.gz
-            dist/v*/*.tgz
-          if-no-files-found: error
-          retention-days: 1
+          cd dist/v*
+          sha256sum -c SHA256SUMS
+          tar -xzf airilyio-v*-linux-amd64.tar.gz
+          ./airilyio --help
+          unzip -t airilyio-skill-v*.zip

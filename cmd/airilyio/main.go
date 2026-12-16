@@ -12,8 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/airilyio/airilyio"
+	"github.com/airilyio/go-airilyio"
 )
+
+const version = "0.1.0"
 
 const help = `airilyio — airily.io developer CLI
 Set AIRILYIO_API_ORIGIN and AIRILYIO_ACCESS_TOKEN in the environment.
@@ -163,7 +165,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	if len(args) == 1 && args[0] == "--version" {
-		fmt.Fprintln(out, airilyio.Version)
+		fmt.Fprintln(out, version)
 		return 0
 	}
 	if len(args) == 3 && args[2] == "--help" && options[args[0]+" "+args[1]] != "" {

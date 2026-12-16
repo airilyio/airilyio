@@ -2,7 +2,7 @@
 
 Inspect cloud instances, track provisioning and read metered usage from a terminal, application or AI assistant.
 
-[CLI guide](docs/cli.md) · [API reference](openapi.yaml) · [JavaScript](js) · [Go](https://pkg.go.dev/github.com/airilyio/airilyio) · [Python](python) · [Agent skill](skills/airilyio/SKILL.md)
+[CLI guide](docs/cli.md) · [API reference](openapi.yaml) · [JavaScript](https://github.com/airilyio/airilyio.js) · [Go](https://github.com/airilyio/go-airilyio) · [Python](https://github.com/airilyio/airilyio-py) · [Agent skill](skills/airilyio/SKILL.md)
 
 **Developer preview · v0.1.0**
 
@@ -34,13 +34,13 @@ Set `ACCOUNT_ID` to the selected account's `id` from the first response. Command
 
 ## Use an SDK
 
-All three clients use the v1 API, have no runtime dependencies outside their standard libraries and expose the same ten operations. Use them in a trusted server process.
+Each SDK has its own repository and release cycle. All three use the v1 API, have no runtime dependencies outside their standard libraries and expose the same ten operations. Use them in a trusted server process.
 
 | Runtime | Install the preview |
 | --- | --- |
-| [Node.js 22+ / TypeScript](js/README.md) | `npm install https://github.com/airilyio/airilyio/releases/download/v0.1.0/airilyio-sdk-0.1.0.tgz` |
-| [Python 3.11+](python/README.md) | `python -m pip install https://github.com/airilyio/airilyio/releases/download/v0.1.0/airilyio-0.1.0-py3-none-any.whl` |
-| [Go 1.24+](https://pkg.go.dev/github.com/airilyio/airilyio) | `go get github.com/airilyio/airilyio@v0.1.0` |
+| [Node.js 22+ / TypeScript](https://github.com/airilyio/airilyio.js) | `npm install https://github.com/airilyio/airilyio.js/releases/download/v0.1.0/airilyio-sdk-0.1.0.tgz` |
+| [Python 3.11+](https://github.com/airilyio/airilyio-py) | `python -m pip install https://github.com/airilyio/airilyio-py/releases/download/v0.1.0/airilyio-0.1.0-py3-none-any.whl` |
+| [Go 1.24+](https://github.com/airilyio/go-airilyio) | `go get github.com/airilyio/go-airilyio@v0.1.0` |
 
 ```go
 package main
@@ -51,7 +51,7 @@ import (
     "log"
     "os"
 
-    "github.com/airilyio/airilyio"
+    "github.com/airilyio/go-airilyio"
 )
 
 func main() {

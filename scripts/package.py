@@ -1,4 +1,4 @@
-"""Build release archives from a clean checkout with Go, npm and uv on PATH."""
+"""Build developer tool archives from a clean checkout with Go on PATH."""
 
 import hashlib
 import os
@@ -6,13 +6,12 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-import tomllib
 import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 os.chdir(root)
-version = tomllib.loads(Path("python/pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+version = subprocess.check_output(["go", "run", "./cmd/airilyio", "--version"], text=True).strip()
 out = root / "dist" / f"v{version}"
 if out.exists():
     raise SystemExit(f"Choose a clean checkout or move the previous output at {out}")
@@ -46,12 +45,6 @@ with tempfile.TemporaryDirectory() as work:
             )
             archive(f"airilyio-v{version}-{system}-{arch}.{suffix}",
                     [(binary, binary.name), ("LICENSE", "LICENSE"), ("docs/cli.md", "cli.md")])
-    subprocess.run([shutil.which("npm"), "pack", "--ignore-scripts", "--pack-destination", work],
-                   check=True, cwd="js")
-    subprocess.run(["uv", "build", "--out-dir", work, "python"], check=True)
-    for name in (f"airilyio-sdk-{version}.tgz", f"airilyio-{version}.tar.gz",
-                 f"airilyio-{version}-py3-none-any.whl"):
-        shutil.copyfile(Path(work) / name, out / name)
 
 archive(f"airilyio-skill-v{version}.zip", [
     ("skills/airilyio/SKILL.md", "airilyio/SKILL.md"),
