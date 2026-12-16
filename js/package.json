@@ -1,0 +1,19 @@
+{
+  "name": "@airilyio/sdk",
+  "version": "0.1.0",
+  "description": "airily.io API client for JavaScript and TypeScript backends",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/airilyio/airilyio.git",
+    "directory": "js"
+  },
+  "homepage": "https://github.com/airilyio/airilyio/tree/main/js#readme",
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=22" },
+  "type": "module",
+  "files": ["index.js", "index.d.ts"],
+  "types": "./index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "import": "./index.js" } },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
