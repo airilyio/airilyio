@@ -1,0 +1,17 @@
+/.release/
+/dist/
+/bin/
+/airilyio
+/airilyio.exe
+.env
+.env.*
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+node_modules/
+*.tgz
+*.whl
+*.test
+coverage.out
