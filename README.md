@@ -2,7 +2,7 @@
 
 Inspect cloud instances, track provisioning and read metered usage from a terminal, application or AI assistant.
 
-[CLI guide](docs/cli.md) · [API reference](openapi.yaml) · [JavaScript](https://github.com/airilyio/airilyio.js) · [Go](https://github.com/airilyio/go-airilyio) · [Python](https://github.com/airilyio/airilyio-py) · [Agent skill](skills/airilyio/SKILL.md)
+[CLI](https://github.com/airilyio/cli) · [API reference](openapi.yaml) · [JavaScript](https://github.com/airilyio/airilyio.js) · [Go](https://github.com/airilyio/go-airilyio) · [Python](https://github.com/airilyio/airilyio-py) · [Agent skill](skills/airilyio/SKILL.md)
 
 **Developer preview · v0.1.0**
 
@@ -10,10 +10,10 @@ airily.io is in Private Alpha. Live calls require a deployment with the develope
 
 ## Try the CLI
 
-Download a [release archive](https://github.com/airilyio/airilyio/releases/tag/v0.1.0) for macOS, Linux or Windows. Compare its SHA-256 digest with `SHA256SUMS`, extract it to a private directory and run the included binary. The preview binaries are unsigned. To build from source with Go 1.24 or later, run the following command.
+Download a [CLI release archive](https://github.com/airilyio/cli/releases/tag/v0.1.0) for macOS, Linux or Windows. Compare its SHA-256 digest with `SHA256SUMS`, extract it to a private directory and run the included binary. The preview binaries are unsigned. To build from source, use Go 1.24 or later. Check for an existing command first and use a separate `GOBIN` to avoid replacing it.
 
 ```sh
-go install github.com/airilyio/airilyio/cmd/airilyio@v0.1.0
+go install github.com/airilyio/cli/cmd/airilyio@v0.1.0
 airilyio --help
 ```
 
@@ -30,7 +30,7 @@ airilyio instances list --account "$ACCOUNT_ID"
 airilyio usage list --account "$ACCOUNT_ID" --limit 10
 ```
 
-Set `ACCOUNT_ID` to the selected account's `id` from the first response. Commands print JSON on stdout and structured errors on stderr. [Exit codes and recovery](docs/cli.md) cover lost responses and pending operations.
+Set `ACCOUNT_ID` to the selected account's `id` from the first response. Commands print JSON on stdout and structured errors on stderr. [Exit codes and recovery](https://github.com/airilyio/cli/blob/main/docs/cli.md#automation-and-recovery) cover lost responses and pending operations.
 
 ## Use an SDK
 

@@ -1,57 +1,23 @@
-"""Build developer tool archives from a clean checkout with Go on PATH."""
+"""Package the API description and agent skill independently of the CLI."""
 
 import hashlib
-import os
 import shutil
-import subprocess
-import tarfile
-import tempfile
 import zipfile
 from pathlib import Path
 
+import yaml
+
 root = Path(__file__).resolve().parent.parent
-os.chdir(root)
-version = subprocess.check_output(["go", "run", "./cmd/airilyio", "--version"], text=True).strip()
+spec = root / "openapi.yaml"
+version = yaml.safe_load(spec.read_text(encoding="utf-8"))["info"]["version"]
 out = root / "dist" / f"v{version}"
-if out.exists():
-    raise SystemExit(f"Choose a clean checkout or move the previous output at {out}")
-out.mkdir(parents=True)
-
-
-def archive(name, entries):
-    if name.endswith(".zip"):
-        with zipfile.ZipFile(out / name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            for src, dest in entries:
-                zf.write(src, dest)
-    else:
-        with tarfile.open(out / name, "w:gz") as tar:
-            for src, dest in entries:
-                info = tar.gettarinfo(str(src), dest)
-                info.uid = info.gid = 0
-                info.uname = info.gname = ""
-                info.mode = 0o755 if dest == "airilyio" else 0o644
-                with open(src, "rb") as f:
-                    tar.addfile(info, f)
-
-
-with tempfile.TemporaryDirectory() as work:
-    for system in ("windows", "linux", "darwin"):
-        for arch in ("amd64", "arm64"):
-            suffix = "zip" if system == "windows" else "tar.gz"
-            binary = Path(work) / ("airilyio.exe" if system == "windows" else "airilyio")
-            subprocess.run(
-                ["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", binary, "./cmd/airilyio"],
-                env=dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED="0"), check=True,
-            )
-            archive(f"airilyio-v{version}-{system}-{arch}.{suffix}",
-                    [(binary, binary.name), ("LICENSE", "LICENSE"), ("docs/cli.md", "cli.md")])
-
-archive(f"airilyio-skill-v{version}.zip", [
-    ("skills/airilyio/SKILL.md", "airilyio/SKILL.md"),
-    ("skills/airilyio/agents/openai.yaml", "airilyio/agents/openai.yaml"),
-    ("LICENSE", "airilyio/LICENSE"),
-])
-shutil.copyfile("openapi.yaml", out / "openapi.yaml")
-sums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in sorted(out.iterdir())]
+out.mkdir(parents=True, exist_ok=False)
+skill = out / f"airilyio-skill-v{version}.zip"
+with zipfile.ZipFile(skill, "w", zipfile.ZIP_DEFLATED) as archive:
+    for name in ["SKILL.md", "agents/openai.yaml"]:
+        archive.write(root / "skills/airilyio" / name, "airilyio/" + name)
+    archive.write(root / "LICENSE", "airilyio/LICENSE")
+document = out / spec.name
+shutil.copyfile(spec, document)
+sums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in [skill, document]]
 (out / "SHA256SUMS").write_text("".join(sums), encoding="ascii", newline="\n")
-print(f"Built {len(sums)} archives and documents at {out}")

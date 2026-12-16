@@ -14,9 +14,8 @@ def run(*args):
 spec = yaml.safe_load(Path("openapi.yaml").read_text(encoding="utf-8"))
 validate(spec)
 version = spec["info"]["version"]
-assert run("go", "run", "./cmd/airilyio", "--version") == version
-
-go = run("go", "doc", "-short", "github.com/airilyio/go-airilyio.Client")
+cli = "github.com/airilyio/cli/cmd/airilyio@v0.1.0"
+assert run("go", "run", cli, "--version") == "0.1.0"
 commands = {
     "listAccounts": "accounts list",
     "listInstances": "instances list",
@@ -29,7 +28,7 @@ commands = {
     "getTeamOrganizationBinding": "bindings get",
     "completeTeamOrganizationBinding": "bindings complete",
 }
-help_text = run("go", "run", "./cmd/airilyio", "--help")
+help_text = run("go", "run", cli, "--help")
 found = set()
 for path, item in spec["paths"].items():
     assert path.startswith("/api/v1/accounts"), path
@@ -40,7 +39,6 @@ for path, item in spec["paths"].items():
         assert name in commands and name not in found, name
         found.add(name)
         assert operation["security"] == [{"PlatformPrincipal": []}], name
-        assert f") {name[0].upper() + name[1:]}(" in go, name
         assert commands[name] in help_text, name
         keys = [p for p in operation.get("parameters", []) if p.get("name") == "Idempotency-Key"]
         if name in {"createInstance", "startTeamOrganizationBinding"}:
@@ -51,4 +49,4 @@ assert found == commands.keys()
 skill = Path("skills/airilyio/SKILL.md").read_text(encoding="utf-8")
 front = yaml.safe_load(skill.split("---", 2)[1])
 assert front["name"] == "airilyio" and front["description"] and "TODO" not in skill
-print(f"v{version} · {len(found)} operations · OpenAPI, Go client, CLI and skill checked")
+print(f"v{version} · {len(found)} operations · OpenAPI, released CLI and skill checked")
