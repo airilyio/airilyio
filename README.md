@@ -10,6 +10,10 @@ airily.io is in Private Alpha. Live calls require a deployment with the develope
 
 ## Try the CLI
 
+With Homebrew on macOS or Linux, run `brew install airilyio/tap/airilyio`.
+Check the [CLI installation guide](https://github.com/airilyio/cli#install)
+for Windows options and existing command conflicts.
+
 Download a [CLI release archive](https://github.com/airilyio/cli/releases/tag/v0.1.0) for macOS, Linux or Windows. Compare its SHA-256 digest with `SHA256SUMS`, extract it to a private directory and run the included binary. The preview binaries are unsigned. To build from source, use Go 1.24 or later. Check for an existing command first and use a separate `GOBIN` to avoid replacing it.
 
 ```sh
