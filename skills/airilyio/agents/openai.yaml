@@ -1,0 +1,4 @@
+interface:
+  display_name: "airily.io"
+  short_description: "Use the airily.io CLI and API for scoped cloud operations"
+  default_prompt: "Use $airilyio to list the accounts I can access and inspect the instances in the one I select."
