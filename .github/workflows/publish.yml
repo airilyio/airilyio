@@ -1,0 +1,56 @@
+name: Publish SDK
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag on the current main commit (vX.Y.Z)
+        required: true
+        type: string
+      registry:
+        required: true
+        type: choice
+        options: [npm, pypi]
+
+permissions:
+  contents: read
+
+concurrency: publish-${{ inputs.registry }}
+
+jobs:
+  verify:
+    if: github.repository == 'airilyio/airilyio' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+    with:
+      tag: ${{ inputs.tag }}
+  npm:
+    needs: verify
+    if: inputs.registry == 'npm'
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.16.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-packages
+      - run: npm publish ./airilyio-sdk-*.tgz --access public --provenance --ignore-scripts
+  pypi:
+    needs: verify
+    if: inputs.registry == 'pypi'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-packages
+      - run: mkdir packages && mv airilyio-*.whl airilyio-*.tar.gz packages/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          packages-dir: packages/
