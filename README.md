@@ -2,13 +2,43 @@
 
 Inspect cloud instances, track provisioning and read metered usage from a terminal, application or AI assistant.
 
-[CLI](https://github.com/airilyio/cli) · [API reference](openapi.yaml) · [JavaScript](https://github.com/airilyio/airilyio.js) · [Go](https://github.com/airilyio/go-airilyio) · [Python](https://github.com/airilyio/airilyio-py) · [Agent skill](skills/airilyio/SKILL.md)
+[Console API](https://on.airily.io/developers) · [CLI](https://github.com/airilyio/cli) · [Developer OpenAPI](openapi.yaml) · [JavaScript](https://github.com/airilyio/airilyio.js) · [Go](https://github.com/airilyio/go-airilyio) · [Python](https://github.com/airilyio/airilyio-py) · [Agent skill](skills/airilyio/SKILL.md)
 
-**Developer preview · v0.1.0**
+**Developer preview · API v1**
 
-airily.io is in Private Alpha. Live calls require a deployment with the developer API enabled and a short-lived human access token issued for that deployment. Console invitations alone do not grant API access. This preview has no public hosted API endpoint, device login or independent agent credentials.
+airily.io is in Private Alpha. Choose the API that matches your access.
 
-## Try the CLI
+| Access | Where to start | Authorization |
+| --- | --- | --- |
+| An invitation to on.airily.io | [Console API](https://on.airily.io/developers) under `/console/api/v1` | Sign in and choose a Space. The CLI creates its own user session and handles CSRF. |
+| A deployment with the developer API enabled | [OpenAPI 3.1](openapi.yaml) under `/api/v1/accounts` | Get a short-lived human bearer token from that deployment's identity service. A Console invitation alone cannot issue one. |
+
+## Call the Console API
+
+On deployments with API discovery, list routes without sending credentials.
+
+```sh
+curl --silent --show-error --fail-with-body https://on.airily.io/console/api/v1/reference
+```
+
+Inspect `data.operations[]` for the method, path, input and required permission. A registered route may still be restricted by your Space, resource permissions or service availability.
+
+Use a [CLI build](https://github.com/airilyio/cli#install) with `console` in `airilyio --help`. The v0.1.0 archives predate the Console and retirement commands. Sign in privately and choose an ID from `data.accounts[].id` in the session response.
+
+```sh
+airilyio console login
+airilyio console session
+# Set ACCOUNT_ID to the selected Space's account ID.
+airilyio console select --account "$ACCOUNT_ID" --confirm
+airilyio console api GET /console/api/v1/overview
+airilyio console commands --search vps
+airilyio console vps list
+airilyio console logout --confirm
+```
+
+The CLI sends requests to the selected Console origin. Keep browser cookies, login codes and CSRF tokens private. See [request bodies and VPS access](https://github.com/airilyio/cli/blob/main/docs/cli.md#call-a-console-endpoint) for writes. Use the developer API below only when your operator has enabled it.
+
+## Try the developer CLI
 
 With Homebrew on macOS or Linux, run `brew install airilyio/tap/airilyio`.
 Check the [CLI installation guide](https://github.com/airilyio/cli#install)
@@ -38,7 +68,7 @@ Set `ACCOUNT_ID` to the selected account's `id` from the first response. Command
 
 ## Use an SDK
 
-Each SDK has its own repository and release cycle. All three use the v1 API, have no runtime dependencies outside their standard libraries and expose the same ten operations. Use them in a trusted server process.
+Each SDK has its own repository and release cycle. The v0.1.0 packages cover the original ten developer API operations. Check the installed version for support for newer operations such as retirement. Use the SDKs in a trusted server process.
 
 | Runtime | Install the preview |
 | --- | --- |
@@ -79,7 +109,7 @@ Install the CLI. Extract the [skill archive](https://github.com/airilyio/airilyi
 
 Keep the runner isolated. Its credentials determine the actions it can perform. The [skill](skills/airilyio/SKILL.md) asks for approval before a write. Authorization is enforced by the API on each request.
 
-## API v1
+## Developer API v1
 
 The [OpenAPI 3.1 document](openapi.yaml) describes request bodies, required grants, response envelopes and error codes. Send the bearer token only to the trusted deployment origin. A read-only HTTP request in a POSIX shell with tracing disabled looks like this.
 
@@ -94,7 +124,31 @@ printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
 | Accounts and instances | Read the selected account's inventory. Pass `next_cursor` as `after` with the same filters. |
 | Provisioning | Creation requires an idempotency key. A 202 receipt identifies an operation. Check its status and the instance's observed state. Availability depends on deployment and capacity. |
 | Usage and test billing | Keep quantities and amounts as exact decimals. The isolated test ledger cannot report or move real funds. |
-| Team organization binding | The owner must approve in the native Console. Keep the attempt and link private. A 202 response indicates pending confirmation. |
+| Team organization binding | The Scoplen Owner approves inside the airily.io Team instance page. Keep the attempt and link private. A 202 response indicates pending confirmation. |
+| Hosted Scoplen Personal | Read deletion protection, change it or schedule and cancel retirement. Use the canonical instance `id` from the account inventory. |
+
+### Check deletion protection
+
+For a deployment that supports retirement, set `ACCOUNT_ID` from `data.accounts[].id`. Choose `INSTANCE_ID` from `data.instances[].id` returned by `GET /api/v1/accounts/{account_id}/instances`. Use the original ID even if a separate `iui` is present.
+
+```sh
+resource="$AIRILYIO_API_ORIGIN/api/v1/accounts/$ACCOUNT_ID/instances/$INSTANCE_ID/retirement"
+printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
+  curl --silent --show-error --fail-with-body --header @- "$resource"
+```
+
+Check `data.state`, `deletion_protected`, `can_manage` and `revision`. Reads require `cloud.instances:read`. Writes also require `cloud.instances:destroy` on this instance. To enable protection on an active, unprotected instance, set `REVISION` to the integer just returned and save a new lowercase UUID as `REQUEST_KEY` for this action.
+
+```sh
+printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
+  curl --silent --show-error --fail-with-body --header @- \
+    --header 'Content-Type: application/json' --header "Idempotency-Key: $REQUEST_KEY" \
+    --data "{\"action\":\"protect\",\"revision\":$REVISION}" "$resource"
+```
+
+Use `unprotect` to remove protection or `schedule` to request deletion of an unprotected instance. Each requires its own key, latest revision and a `confirmation` field equal to the canonical instance ID. Review the returned `due_at`. Use `cancel` without `confirmation` while both `can_cancel` and `can_manage` are true. A scheduled instance is still pending deletion. A `review` state requires operator attention.
+
+On HTTP 409, read the status again before deciding what to do. After a lost response, an exact replay with the same actor, target, key and body returns the current state.
 
 Never retry a write with a fresh key after losing a response. Reconcile the operation first. The clients do not follow redirects or automatically repeat writes.
 

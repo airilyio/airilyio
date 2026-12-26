@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator
 from openapi_spec_validator import validate
 
 
@@ -28,6 +29,11 @@ commands = {
     "getTeamOrganizationBinding": "bindings get",
     "completeTeamOrganizationBinding": "bindings complete",
 }
+preview = {
+    "getInstanceRetirement": "retirement get",
+    "changeInstanceRetirement": "retirement update",
+}
+skill = Path("skills/airilyio/SKILL.md").read_text(encoding="utf-8")
 help_text = run("go", "run", cli, "--help")
 found = set()
 for path, item in spec["paths"].items():
@@ -36,17 +42,35 @@ for path, item in spec["paths"].items():
         if verb == "parameters":
             continue
         name = operation["operationId"]
-        assert name in commands and name not in found, name
+        assert name in commands | preview and name not in found, name
         found.add(name)
         assert operation["security"] == [{"PlatformPrincipal": []}], name
-        assert commands[name] in help_text, name
+        if name in preview:
+            assert preview[name] in skill, name
+        else:
+            assert commands[name] in help_text, name
         keys = [p for p in operation.get("parameters", []) if p.get("name") == "Idempotency-Key"]
-        if name in {"createInstance", "startTeamOrganizationBinding"}:
+        if name in {"createInstance", "startTeamOrganizationBinding", "changeInstanceRetirement"}:
             assert len(keys) == 1 and keys[0]["in"] == "header" and keys[0]["required"], name
         else:
             assert not keys, name
-assert found == commands.keys()
-skill = Path("skills/airilyio/SKILL.md").read_text(encoding="utf-8")
+assert found == commands.keys() | preview.keys()
+resource = spec["paths"]["/api/v1/accounts/{account_id}/instances/{instance_id}/retirement"]
+assert resource["get"]["operationId"] == "getInstanceRetirement"
+assert resource["post"]["operationId"] == "changeInstanceRetirement"
+schema = resource["post"]["requestBody"]["content"]["application/json"]["schema"]
+check = Draft202012Validator({**schema, "components": spec["components"]})
+for action in ("protect", "unprotect", "schedule", "cancel"):
+    request = {"action": action, "revision": 0}
+    confirm = action in {"unprotect", "schedule"}
+    assert check.is_valid(request) == (not confirm)
+    assert check.is_valid({**request, "confirmation": "ins_" + "0" * 32}) == confirm
+    assert not check.is_valid({**request, "confirmation": "wrong"})
+assert not check.is_valid({"action": "protect"})
+assert not check.is_valid({"action": "protect", "revision": -1})
+assert not check.is_valid({"action": "protect", "revision": 0, "request_key": "in-body"})
+assert "RETIREMENT_CONFLICT" in spec["components"]["schemas"]["Error"]["properties"]["error"]["properties"]["code"]["enum"]
 front = yaml.safe_load(skill.split("---", 2)[1])
 assert front["name"] == "airilyio" and front["description"] and "TODO" not in skill
-print(f"v{version} · {len(found)} operations · OpenAPI, released CLI and skill checked")
+assert "https://on.airily.io/developers" in skill and "airilyio console session" in skill
+print(f"v{version} · {len(found)} API operations · {len(commands)} released CLI commands · skill checked")
