@@ -20,7 +20,7 @@ jobs:
           version: '0.12.5'
           python-version: '3.11'
           enable-cache: false
-      - name: Verify the contract against the released CLI
+      - name: Verify the contract with the released CLI and pinned preview
         run: uv run --with openapi-spec-validator==0.9.0 python scripts/check.py
       - name: Verify the skill and contract archives
         run: |

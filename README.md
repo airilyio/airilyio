@@ -23,7 +23,17 @@ curl --silent --show-error --fail-with-body https://on.airily.io/console/api/v1/
 
 Inspect `data.operations[]` for the method, path, input and required permission. A registered route may still be restricted by your Space, resource permissions or service availability.
 
-Use a [source build](https://github.com/airilyio/cli#go) with `console` in `airilyio --help`. The v0.1.0 archives predate the Console and retirement commands. Sign in privately and choose an ID from `data.accounts[].id` in the session response.
+The v0.1.0 archives predate the Console and retirement commands. To try both, use [the CLI source](https://github.com/airilyio/cli#go) with Go 1.25 or later. Choose a new, private `GOBIN` directory so existing commands stay intact.
+
+```sh
+bin="$HOME/.local/airilyio-cli-main"
+mkdir -p "$HOME/.local" &&
+  mkdir -m 700 "$bin" &&
+  GOBIN="$bin" go install github.com/airilyio/cli/cmd/airilyio@main &&
+  "$bin/airilyio" console --help
+```
+
+The following examples assume this binary is on your PATH. Sign in privately and choose an ID from `data.accounts[].id` in the session response.
 
 ```sh
 airilyio console login
@@ -55,7 +65,7 @@ With Homebrew on macOS or Linux, run `brew install airilyio/tap/airilyio`.
 Check the [CLI installation guide](https://github.com/airilyio/cli#install)
 for Windows options and existing command conflicts.
 
-Download a [CLI release archive](https://github.com/airilyio/cli/releases/tag/v0.1.0) for macOS, Linux or Windows. Compare its SHA-256 digest with `SHA256SUMS`, extract it to a private directory and run the included binary. The preview binaries are unsigned. To build from source, use Go 1.24 or later. Check for an existing command first and use a separate `GOBIN` to avoid replacing it.
+Download a [CLI release archive](https://github.com/airilyio/cli/releases/tag/v0.1.0) for macOS, Linux or Windows. Compare its SHA-256 digest with `SHA256SUMS`, extract it to a private directory and run the included binary. The preview binaries are unsigned. To build the original v0.1.0 preview, use Go 1.24 or later. Check for an existing command first and use a separate `GOBIN` to avoid replacing it.
 
 ```sh
 go install github.com/airilyio/cli/cmd/airilyio@v0.1.0

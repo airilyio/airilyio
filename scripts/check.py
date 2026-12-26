@@ -15,8 +15,10 @@ def run(*args):
 spec = yaml.safe_load(Path("openapi.yaml").read_text(encoding="utf-8"))
 validate(spec)
 version = spec["info"]["version"]
-cli = "github.com/airilyio/cli/cmd/airilyio@v0.1.0"
-assert run("go", "run", cli, "--version") == "0.1.0"
+cli = "github.com/airilyio/cli/cmd/airilyio@"
+released = cli + "v0.1.0"
+preview = cli + "v0.1.1-0.20261226161113-0e0a2697b47f"
+assert run("go", "run", released, "--version") == "0.1.0"
 commands = {
     "listAccounts": "accounts list",
     "listInstances": "instances list",
@@ -28,13 +30,19 @@ commands = {
     "startTeamOrganizationBinding": "bindings start",
     "getTeamOrganizationBinding": "bindings get",
     "completeTeamOrganizationBinding": "bindings complete",
-}
-preview = {
     "getInstanceRetirement": "retirement get",
     "changeInstanceRetirement": "retirement update",
 }
+new_commands = {"getInstanceRetirement", "changeInstanceRetirement"}
+readme = Path("README.md").read_text(encoding="utf-8")
 skill = Path("skills/airilyio/SKILL.md").read_text(encoding="utf-8")
-help_text = run("go", "run", cli, "--help")
+released_help = run("go", "run", released, "--help")
+preview_help = run("go", "run", preview, "--help")
+console_help = run("go", "run", preview, "console", "--help")
+for command in ("login", "session", "select", "commands", "api GET", "vps list", "vps access", "logout"):
+    assert command in console_help, command
+    for document in (readme, skill):
+        assert f"airilyio console {command}" in document, command
 found = set()
 for path, item in spec["paths"].items():
     assert path.startswith("/api/v1/accounts"), path
@@ -42,19 +50,20 @@ for path, item in spec["paths"].items():
         if verb == "parameters":
             continue
         name = operation["operationId"]
-        assert name in commands | preview and name not in found, name
+        assert name in commands and name not in found, name
         found.add(name)
         assert operation["security"] == [{"PlatformPrincipal": []}], name
-        if name in preview:
-            assert preview[name] in skill, name
+        assert commands[name] in preview_help, name
+        if name in new_commands:
+            assert commands[name] in skill, name
         else:
-            assert commands[name] in help_text, name
+            assert commands[name] in released_help, name
         keys = [p for p in operation.get("parameters", []) if p.get("name") == "Idempotency-Key"]
         if name in {"createInstance", "startTeamOrganizationBinding", "changeInstanceRetirement"}:
             assert len(keys) == 1 and keys[0]["in"] == "header" and keys[0]["required"], name
         else:
             assert not keys, name
-assert found == commands.keys() | preview.keys()
+assert found == commands.keys()
 resource = spec["paths"]["/api/v1/accounts/{account_id}/instances/{instance_id}/retirement"]
 assert resource["get"]["operationId"] == "getInstanceRetirement"
 assert resource["post"]["operationId"] == "changeInstanceRetirement"
@@ -73,4 +82,4 @@ assert "RETIREMENT_CONFLICT" in spec["components"]["schemas"]["Error"]["properti
 front = yaml.safe_load(skill.split("---", 2)[1])
 assert front["name"] == "airilyio" and front["description"] and "TODO" not in skill
 assert "https://on.airily.io/developers" in skill and "airilyio console session" in skill
-print(f"v{version} · {len(found)} API operations · {len(commands)} released CLI commands · skill checked")
+print(f"v{version} · {len(found)} API operations · released and preview CLI, Console examples and skill checked")
