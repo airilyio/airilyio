@@ -23,20 +23,31 @@ curl --silent --show-error --fail-with-body https://on.airily.io/console/api/v1/
 
 Inspect `data.operations[]` for the method, path, input and required permission. A registered route may still be restricted by your Space, resource permissions or service availability.
 
-Use a [CLI build](https://github.com/airilyio/cli#install) with `console` in `airilyio --help`. The v0.1.0 archives predate the Console and retirement commands. Sign in privately and choose an ID from `data.accounts[].id` in the session response.
+Use a [source build](https://github.com/airilyio/cli#go) with `console` in `airilyio --help`. The v0.1.0 archives predate the Console and retirement commands. Sign in privately and choose an ID from `data.accounts[].id` in the session response.
 
 ```sh
 airilyio console login
 airilyio console session
 # Set ACCOUNT_ID to the selected Space's account ID.
 airilyio console select --account "$ACCOUNT_ID" --confirm
-airilyio console api GET /console/api/v1/overview
+airilyio console api GET /console/api/v1/overview --account "$ACCOUNT_ID"
 airilyio console commands --search vps
-airilyio console vps list
-airilyio console logout --confirm
+airilyio console vps list --account "$ACCOUNT_ID"
 ```
 
-The CLI sends requests to the selected Console origin. Keep browser cookies, login codes and CSRF tokens private. See [request bodies and VPS access](https://github.com/airilyio/cli/blob/main/docs/cli.md#call-a-console-endpoint) for writes. Use the developer API below only when your operator has enabled it.
+### Who can manage a VPS?
+
+Set `SERVER` to an ID in `data.servers[]`. With member and grant management rights and read access to the server, inspect the same permissions with either command.
+
+```sh
+airilyio console vps access --account "$ACCOUNT_ID" --server "$SERVER"
+airilyio console api GET "/console/api/v1/vps/servers/$SERVER/access?account_id=$ACCOUNT_ID" \
+  --account "$ACCOUNT_ID"
+```
+
+Each member's `read`, `manage` and `destroy` fields show effective access. The `grants` array lists direct grants for this server. A member may retain access through the Space after a direct grant is removed. For a single server, `viewer` gives read access and `operator` adds power controls and enabling deletion protection. Neither role allows removing protection, deleting the VPS or spending funds.
+
+See [grant and revoke examples](https://github.com/airilyio/cli/blob/main/docs/cli.md#manage-access-to-one-vps) for the exact request fields and confirmation rules. Keep browser cookies, login codes and CSRF tokens private. End the CLI session with `airilyio console logout --confirm`.
 
 ## Try the developer CLI
 
@@ -103,7 +114,7 @@ func main() {
 
 ## Connect an assistant
 
-Install the CLI. Extract the [skill archive](https://github.com/airilyio/airilyio/releases/download/v0.1.0/airilyio-skill-v0.1.0.zip) under your agent's skills directory. For Codex the default file is `~/.codex/skills/airilyio/SKILL.md`. Restart the client. Alternatively, use a compatible installer with `skills/airilyio` from this repository.
+Install the CLI. For Console access and retirement, install [skills/airilyio](skills/airilyio) from this repository. The [v0.1.0 skill archive](https://github.com/airilyio/airilyio/releases/download/v0.1.0/airilyio-skill-v0.1.0.zip) covers the original developer commands. For Codex the default file is `~/.codex/skills/airilyio/SKILL.md`. Restart the client.
 
 > Use $airilyio to show the accounts I can access. Wait for my choice, then summarize instances and their observed states. Make no changes.
 
@@ -115,7 +126,7 @@ The [OpenAPI 3.1 document](openapi.yaml) describes request bodies, required gran
 
 ```sh
 printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
-  curl --silent --show-error --fail-with-body --header @- \
+  curl -q --silent --show-error --fail-with-body --proto '=https' --header @- \
     "$AIRILYIO_API_ORIGIN/api/v1/accounts?limit=10"
 ```
 
@@ -134,14 +145,14 @@ For a deployment that supports retirement, set `ACCOUNT_ID` from `data.accounts[
 ```sh
 resource="$AIRILYIO_API_ORIGIN/api/v1/accounts/$ACCOUNT_ID/instances/$INSTANCE_ID/retirement"
 printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
-  curl --silent --show-error --fail-with-body --header @- "$resource"
+  curl -q --silent --show-error --fail-with-body --proto '=https' --header @- "$resource"
 ```
 
 Check `data.state`, `deletion_protected`, `can_manage` and `revision`. Reads require `cloud.instances:read`. Writes also require `cloud.instances:destroy` on this instance. To enable protection on an active, unprotected instance, set `REVISION` to the integer just returned and save a new lowercase UUID as `REQUEST_KEY` for this action.
 
 ```sh
 printf 'Authorization: Bearer %s\n' "$AIRILYIO_ACCESS_TOKEN" |
-  curl --silent --show-error --fail-with-body --header @- \
+  curl -q --silent --show-error --fail-with-body --proto '=https' --header @- \
     --header 'Content-Type: application/json' --header "Idempotency-Key: $REQUEST_KEY" \
     --data "{\"action\":\"protect\",\"revision\":$REVISION}" "$resource"
 ```

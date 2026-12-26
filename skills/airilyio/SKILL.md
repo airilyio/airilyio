@@ -17,7 +17,13 @@ For on.airily.io, open the [Console API guide](https://on.airily.io/developers) 
 
 1. Have the user run `airilyio console login` privately. The CLI keeps a separate session and handles CSRF. Verify the trusted Console origin before login, including any `AIRILYIO_CONSOLE_ORIGIN` override.
 2. Check `airilyio console session` locally for the selected Space. Expose only the needed fields. After the user chooses an account from `data.accounts[].id`, select it with `airilyio console select --account ACCOUNT --confirm`. Recheck the selection before operations.
-3. Use `airilyio console api GET /console/api/v1/overview` or `airilyio console vps list`. Inspect the intended VPS ID and permissions before any change. Keep session, payment and access secrets out of model inputs and logs. For an authorized temporary session, finish with `airilyio console logout --confirm`.
+3. Use `airilyio console api GET /console/api/v1/overview --account ACCOUNT` or `airilyio console vps list --account ACCOUNT`. Keep session, payment and access secrets out of model inputs and logs. For an authorized temporary session, finish with `airilyio console logout --confirm`.
+
+### Review access to one server
+
+Use `airilyio console vps access --account ACCOUNT --server SERVER`. Check the member's effective `read`, `manage` and `destroy` flags, their direct grants and the roles you can assign. For a single VPS, prefer `viewer` for read access or `operator` for power controls and enabling deletion protection. Neither role allows spending, unprotecting or destroying a server. Never substitute a Space-wide grant for a single-server request.
+
+Only after confirming the Space, server, member and intended change, follow the [grant or revoke procedure](https://github.com/airilyio/cli/blob/main/docs/cli.md#manage-access-to-one-vps). Use the public server ID when assigned, otherwise the original ID. Preserve the original request key for an uncertain grant. After any change, read the effective permissions again. Removing a direct grant may leave inherited access in place.
 
 ## Deployment developer API
 
